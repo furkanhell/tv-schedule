@@ -1,0 +1,32 @@
+name: Update the schedule
+on:
+  schedule:
+    - cron: '17 3,9,15,21 * * *'   # 06:17, 12:17, 18:17 and 00:17 in Türkiye
+  workflow_dispatch:
+permissions:
+  contents: write   # to save schedule.json, nothing else
+concurrency:
+  group: update
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - run: python3 update.py
+      - name: Save schedule.json
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add schedule.json
+          git diff --cached --quiet && exit 0
+          git commit -qm 'New schedule'
+          git push -q
+      - name: Keep the timer on if nothing was saved for a month
+        if: failure()
+        run: |
+          [ $(( $(date +%s) - $(git log -1 --format=%ct) )) -lt 2592000 ] && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q --allow-empty -m 'Still here'
+          git push -q
